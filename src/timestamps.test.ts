@@ -43,7 +43,7 @@ describe('UTC timestamps', () => {
             fetch: async (_url, options) => {
                 expect(typeof options.body).toBe('string')
                 requestBodies.push(options.body as string)
-                return new Response('{}', { status: 200 })
+                return new Response('{"results":{}}', { status: 200 })
             },
         })
         const turnState: TurnState = {
@@ -92,10 +92,10 @@ describe('UTC timestamps', () => {
 
         expect(requestBodies).toHaveLength(1)
         const payload = JSON.parse(requestBodies[0]) as {
-            sent_at: string
+            created_at: string
             batch: Array<{ event: string; timestamp: string; properties: Record<string, unknown> }>
         }
-        expect(payload.sent_at).toBe('2025-07-04T19:34:56.789Z')
+        expect(payload.created_at).toBe('2025-07-04T19:34:56.789Z')
         expect(payload.batch.map((event) => [event.event, event.timestamp])).toEqual([
             ['$identify', '2025-07-04T19:34:56.789Z'],
             ['$ai_generation', '2025-07-04T19:34:56.789Z'],

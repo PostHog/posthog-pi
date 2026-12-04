@@ -20,7 +20,7 @@
         "url": "git+https://github.com/PostHog/posthog-pi.git"
     },
     "engines": {
-        "node": ">=22.0.0"
+        "node": ">=22.22.0"
     },
     "packageManager": "pnpm@11.7.0",
     "files": [
@@ -29,7 +29,7 @@
     ],
     "dependencies": {
         "@modelcontextprotocol/sdk": "^1.29.0",
-        "posthog-node": "^5.0.0"
+        "posthog-node": "^6.5.0"
     },
     "peerDependencies": {
         "@earendil-works/pi-coding-agent": ">=0.80.1 <1.0.0",
