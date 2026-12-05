@@ -34,16 +34,17 @@ describe('UTC timestamps', () => {
         vi.useFakeTimers()
         vi.setSystemTime(new Date('2025-07-04T12:34:56.789-07:00'))
 
-        const requestBodies: string[] = []
+        const requests: Array<{ url: string; body: string }> = []
         const client = new PostHog(config.apiKey, {
             host: config.host,
             disableCompression: true,
+            captureAiCompression: 'none',
             flushAt: 20,
             flushInterval: 100_000,
-            fetch: async (_url, options) => {
+            fetch: async (url, options) => {
                 expect(typeof options.body).toBe('string')
-                requestBodies.push(options.body as string)
-                return new Response('{}', { status: 200 })
+                requests.push({ url: String(url), body: options.body as string })
+                return new Response('{"results":{}}', { status: 200 })
             },
         })
         const turnState: TurnState = {
@@ -86,23 +87,32 @@ describe('UTC timestamps', () => {
         ]
 
         for (const event of events) {
-            client.capture(event)
+            client.captureAi(event)
         }
         await client.shutdown()
 
-        expect(requestBodies).toHaveLength(1)
-        const payload = JSON.parse(requestBodies[0]) as {
-            sent_at: string
+        type Payload = {
+            created_at: string
             batch: Array<{ event: string; timestamp: string; properties: Record<string, unknown> }>
         }
-        expect(payload.sent_at).toBe('2025-07-04T19:34:56.789Z')
-        expect(payload.batch.map((event) => [event.event, event.timestamp])).toEqual([
+        const payloadFor = (path: string) => {
+            const request = requests.find((candidate) => new URL(candidate.url).pathname === path)
+            expect(request?.url).toContain(path)
+            return JSON.parse(request!.body) as Payload
+        }
+        expect(requests).toHaveLength(2)
+        const analytics = payloadFor('/i/v1/analytics/events')
+        const ai = payloadFor('/i/v1/ai/events')
+        for (const payload of [analytics, ai]) expect(payload.created_at).toBe('2025-07-04T19:34:56.789Z')
+        expect(analytics.batch.map((event) => [event.event, event.timestamp])).toEqual([
             ['$identify', '2025-07-04T19:34:56.789Z'],
+        ])
+        expect(ai.batch.map((event) => [event.event, event.timestamp])).toEqual([
             ['$ai_generation', '2025-07-04T19:34:56.789Z'],
             ['$ai_span', '2025-07-04T19:34:56.789Z'],
             ['$ai_trace', '2025-07-04T19:34:56.789Z'],
         ])
-        expect(payload.batch.map((event) => event.properties.$ai_latency)).toEqual([undefined, 0.5, 0.25, 5])
+        expect(ai.batch.map((event) => event.properties.$ai_latency)).toEqual([0.5, 0.25, 5])
     })
 
     it('writes report timestamps as the equivalent UTC instant', async () => {

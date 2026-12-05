@@ -34,12 +34,15 @@ const captured = vi.hoisted(
 
 vi.mock('posthog-node', () => ({
     PostHog: class {
-        capture(message: {
+        captureAi(message: {
             event: string
             properties: Record<string, unknown>
             groups?: Record<string, string | number>
         }) {
             captured.push({ ...message, at: Date.now() })
+        }
+        capture(message: { event: string }) {
+            throw new Error(`${message.event} was sent with capture(), not captureAi()`)
         }
         identify() {}
         async shutdown() {}
