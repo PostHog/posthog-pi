@@ -492,7 +492,7 @@ export function registerAnalyticsExtension(pi: ExtensionAPI) {
             resolvedDistinctId
         )
 
-        phClient.capture({
+        phClient.captureAi({
             distinctId: generation.distinctId,
             event: generation.event,
             properties: generation.properties,
@@ -572,7 +572,7 @@ export function registerAnalyticsExtension(pi: ExtensionAPI) {
             toolInfo?.spanId
         )
 
-        phClient.capture({
+        phClient.captureAi({
             distinctId: span.distinctId,
             event: span.event,
             properties: span.properties,
@@ -615,7 +615,7 @@ export function registerAnalyticsExtension(pi: ExtensionAPI) {
             resolvedDistinctId
         )
 
-        phClient.capture({
+        phClient.captureAi({
             distinctId: trace.distinctId,
             event: trace.event,
             properties: trace.properties,
