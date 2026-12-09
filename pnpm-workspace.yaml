@@ -8,3 +8,6 @@ allowBuilds:
     protobufjs: true
 
 minimumReleaseAge: 10080
+# Trust pi releases immediately so the pi devDependency can track new versions.
+minimumReleaseAgeExclude:
+    - '@earendil-works/pi-*'
