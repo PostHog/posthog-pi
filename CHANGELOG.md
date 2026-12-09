@@ -1,5 +1,11 @@
 # @posthog/pi
 
+## 0.7.1
+
+### Patch Changes
+
+- 8b6be8b: Support pi 1.x in the `@earendil-works/pi-coding-agent` peer dependency range and refresh the lockfile.
+
 ## 0.7.0
 
 ### Minor Changes
