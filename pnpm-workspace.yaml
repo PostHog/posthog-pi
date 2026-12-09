@@ -8,3 +8,9 @@ allowBuilds:
     protobufjs: true
 
 minimumReleaseAge: 10080
+
+# pi 1.7.0 pins vulnerable versions; drop once the pi devDependency is >=1.8.0.
+overrides:
+    '@earendil-works/pi-coding-agent>cross-spawn': 7.1.2
+    '@earendil-works/pi-mcp>cross-spawn': 7.1.2
+    '@earendil-works/pi-coding-agent>minimatch': 11.0.10
