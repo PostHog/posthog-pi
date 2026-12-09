@@ -37,7 +37,7 @@
     },
     "devDependencies": {
         "@changesets/cli": "^3.0.0",
-        "@earendil-works/pi-coding-agent": "1.7.0",
+        "@earendil-works/pi-coding-agent": "1.8.0",
         "@sinclair/typebox": "^0.34.49",
         "@types/node": "^26.1.2",
         "oxfmt": "^0.76.0",
