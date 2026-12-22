@@ -425,7 +425,7 @@ export function registerAnalyticsExtension(pi: ExtensionAPI) {
         assistantInfo.provider = assistantMsg.provider
         assistantInfo.stopReason = assistantMsg.stopReason
         assistantInfo.errorMessage = assistantMsg.errorMessage
-        if (assistantMsg.stopReason === 'error') assistantInfo.errorSummary = summarizeErrorForPrivacy(message)
+        if (assistantMsg.errorMessage !== undefined) assistantInfo.errorSummary = summarizeErrorForPrivacy(message)
         assistantInfo.usage = {
             input: assistantMsg.usage.input,
             output: assistantMsg.usage.output,
@@ -564,7 +564,7 @@ export function registerAnalyticsExtension(pi: ExtensionAPI) {
             event.result,
             durationMs,
             event.isError,
-            event.isError ? formatToolError(event.result) : null,
+            event.isError && !config.privacyMode ? formatToolError(event.result) : null,
             config,
             projectName,
             agentName,
@@ -600,7 +600,7 @@ export function registerAnalyticsExtension(pi: ExtensionAPI) {
             const assistantMsg = lastMessage as { stopReason?: string; errorMessage?: string }
             isError = assistantMsg.stopReason === 'error'
             errorMessage = assistantMsg.errorMessage ?? null
-            if (isError) errorSummary = summarizeErrorForPrivacy(lastMessage)
+            if (errorMessage !== null) errorSummary = summarizeErrorForPrivacy(lastMessage)
         }
 
         const sessionId = sessionWindow?.sessionId

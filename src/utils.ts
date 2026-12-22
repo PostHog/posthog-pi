@@ -89,20 +89,19 @@ function errorCode(value: unknown): string | undefined {
  */
 export function summarizeErrorForPrivacy(message: unknown): string {
     try {
-        let name = 'Error'
-        const codes = new Set<string>()
+        if (readField(message, 'stopReason') === 'aborted') return 'Aborted'
         const diagnostics = readField(message, 'diagnostics')
-        const errors = Array.isArray(diagnostics)
-            ? diagnostics.map((diagnostic: unknown) => readField(diagnostic, 'error'))
-            : []
-        const error = errors.filter((candidate) => typeof candidate === 'object' && candidate !== null).pop()
+        const error = (Array.isArray(diagnostics) ? diagnostics : [])
+            // A transport failure that fell back to another transport did not end the request.
+            .filter((diagnostic: unknown) => readField(readField(diagnostic, 'details'), 'fallbackTransport') == null)
+            .map((diagnostic: unknown) => readField(diagnostic, 'error'))
+            .filter((candidate) => typeof candidate === 'object' && candidate !== null)
+            .pop()
         const diagnosticName = readField(error, 'name')
-        if (typeof diagnosticName === 'string' && ERROR_NAME_PATTERN.test(diagnosticName)) name = diagnosticName
-        for (const value of [readField(error, 'code'), readField(message, 'errorCode')]) {
-            const code = errorCode(value)
-            if (code !== undefined) codes.add(code)
-        }
-        return [name, ...codes].join(' ')
+        const name =
+            typeof diagnosticName === 'string' && ERROR_NAME_PATTERN.test(diagnosticName) ? diagnosticName : 'Error'
+        const code = errorCode(readField(error, 'code'))
+        return code === undefined ? name : `${name} ${code}`
     } catch {
         return 'Error'
     }

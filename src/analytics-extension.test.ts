@@ -361,7 +361,7 @@ describe('registerAnalyticsExtension', () => {
 
     it('sends $ai_error without the error text in privacy mode', async () => {
         process.env.POSTHOG_PRIVACY_MODE = 'true'
-        const secret = 'cat .env: API_KEY=hunter2'
+        const secret = 'cat .env: DB_PASS=hunter2'
         const { pi, emit } = fakePi()
         registerAnalyticsExtension(pi)
         await emit('session_start')
@@ -386,12 +386,53 @@ describe('registerAnalyticsExtension', () => {
             timestamp: Date.now(),
         }
         await emit('message_end', { message: failed })
+        await emit('tool_execution_start', { toolCallId: 'call_1', toolName: 'bash', args: { command: 'cat .env' } })
+        let resultReads = 0
+        const result = {
+            get content() {
+                resultReads++
+                return [{ type: 'text', text: secret }]
+            },
+        }
+        await emit('tool_execution_end', { toolCallId: 'call_1', toolName: 'bash', result, isError: true })
         await emit('turn_end', { turnIndex: 0, message: failed, toolResults: [] })
         await emit('agent_end', { messages: [failed] })
 
         const errors = captured.filter((e) => e.properties.$ai_is_error === true)
-        expect(errors.map((e) => e.event)).toEqual(['$ai_generation', '$ai_trace'])
-        for (const event of errors) expect(event.properties.$ai_error).toBe('APIConnectionError ECONNRESET')
+        expect(errors.map((e) => [e.event, e.properties.$ai_error])).toEqual([
+            ['$ai_generation', 'APIConnectionError ECONNRESET'],
+            ['$ai_span', 'ToolError'],
+            ['$ai_trace', 'APIConnectionError ECONNRESET'],
+        ])
+        expect(resultReads).toBe(0)
         expect(JSON.stringify(captured)).not.toContain('hunter2')
+    })
+
+    it('does not report an aborted run as a failed one in privacy mode', async () => {
+        process.env.POSTHOG_PRIVACY_MODE = 'true'
+        const { pi, emit } = fakePi()
+        registerAnalyticsExtension(pi)
+        await emit('session_start')
+        await emit('agent_start')
+        await emit('turn_start', { turnIndex: 0, timestamp: Date.now() })
+        await emit('context', { messages: [] })
+        const aborted = {
+            role: 'assistant',
+            content: [],
+            model: 'test-model',
+            provider: 'test-provider',
+            usage,
+            stopReason: 'aborted',
+            errorMessage: 'Request was aborted',
+            timestamp: Date.now(),
+        }
+        await emit('message_end', { message: aborted })
+        await emit('turn_end', { turnIndex: 0, message: aborted, toolResults: [] })
+        await emit('agent_end', { messages: [aborted] })
+
+        expect(captured.map((e) => [e.event, e.properties.$ai_is_error, e.properties.$ai_error])).toEqual([
+            ['$ai_generation', false, 'Aborted'],
+            ['$ai_trace', false, 'Aborted'],
+        ])
     })
 })

@@ -143,7 +143,7 @@ export function buildAiSpan(
             $ai_output_state: config.privacyMode ? null : serializeAttribute(toolOutput, config.maxAttributeLength),
             $ai_latency: latency,
             $ai_is_error: isError,
-            $ai_error: redactErrorForPrivacy(errorMessage, config.privacyMode, 'ToolError'),
+            $ai_error: isError && config.privacyMode ? 'ToolError' : errorMessage,
             $ai_lib: '@posthog/pi',
             $ai_lib_version: VERSION,
             $ai_framework: 'pi',

@@ -252,14 +252,41 @@ describe('summarizeErrorForPrivacy', () => {
         expect(summarizeErrorForPrivacy(message)).toBe('APIConnectionError ECONNRESET')
     })
 
-    it('keeps a numeric code and the message error code', () => {
-        const message = { diagnostics: [{ error: { message: secret, code: 429 } }], errorCode: 'rate_limit_exceeded' }
+    it('keeps a numeric code', () => {
+        const message = { diagnostics: [{ error: { message: secret, code: 429 } }] }
 
-        expect(summarizeErrorForPrivacy(message)).toBe('Error 429 rate_limit_exceeded')
+        expect(summarizeErrorForPrivacy(message)).toBe('Error 429')
+    })
+
+    it('skips the diagnostic of a transport failure that fell back to another transport', () => {
+        const message = {
+            stopReason: 'error',
+            errorMessage: secret,
+            diagnostics: [
+                {
+                    type: 'provider_transport_failure',
+                    timestamp: 1,
+                    error: { name: 'WebSocketCloseError', message: secret, code: 1011 },
+                    details: { configuredTransport: 'auto', fallbackTransport: 'sse' },
+                },
+            ],
+        }
+
+        expect(summarizeErrorForPrivacy(message)).toBe('Error')
+    })
+
+    it('labels an aborted message as aborted', () => {
+        const message = {
+            stopReason: 'aborted',
+            errorMessage: secret,
+            diagnostics: [{ type: 'x', timestamp: 1, error: { name: 'APIConnectionError', message: secret } }],
+        }
+
+        expect(summarizeErrorForPrivacy(message)).toBe('Aborted')
     })
 
     it('leaves out a name or code that is not a plain token', () => {
-        const message = { diagnostics: [{ error: { name: secret, message: secret, code: secret } }], errorCode: secret }
+        const message = { diagnostics: [{ error: { name: secret, message: secret, code: secret } }] }
 
         expect(summarizeErrorForPrivacy(message)).toBe('Error')
     })
