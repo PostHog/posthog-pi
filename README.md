@@ -211,9 +211,9 @@ Captured when an agent run completes (one per user prompt).
 
 ## Privacy Mode
 
-When `POSTHOG_PRIVACY_MODE=true`, all LLM input/output content, user prompts, tool inputs, and tool outputs are redacted (sent as `null`). `$ai_error` is sent without the error text, because the text can repeat prompts and tool output. A failed generation or trace sends the error's name and code when Pi reports them (for example `APIConnectionError ECONNRESET`), and `Error` otherwise. An aborted run sends `Aborted`. A failed tool sends `ToolError`. Token counts, costs, latency, and model metadata are still captured.
+When `POSTHOG_PRIVACY_MODE=true`, all LLM input/output content, user prompts, tool inputs, and tool outputs are redacted (sent as `null`). `$ai_error` is sent without the error text, because the text can repeat prompts and tool output. A failed generation or trace sends the error's name, HTTP status and code when Pi reports them (for example `WebSocketCloseError 1011` or `Error 429 ThrottlingException`), and `Error` otherwise. An aborted run sends `Aborted`. A failed tool sends `ToolError`. Token counts, costs, latency, and model metadata are still captured.
 
-Even when privacy mode is off, sensitive keys in tool inputs/outputs (e.g. `api_key`, `token`, `secret`, `password`, `authorization`) are automatically redacted.
+With privacy mode off, values in tool inputs/outputs are redacted on a best-effort basis, only when their object key looks sensitive (e.g. `api_key`, `token`, `secret`, `password`, `authorization`). Secrets inside text, such as a bash command or a tool's output, are sent as they are. Turn on privacy mode if tool inputs and outputs may hold secrets.
 
 ## Subagent Detection
 

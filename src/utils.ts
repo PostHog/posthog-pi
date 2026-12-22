@@ -81,6 +81,31 @@ function errorCode(value: unknown): string | undefined {
     return typeof value === 'string' && ERROR_CODE_PATTERN.test(value) ? value : undefined
 }
 
+function httpStatus(value: unknown): string | undefined {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 100 && value <= 599
+        ? String(value)
+        : undefined
+}
+
+// Some providers report a failure as an `error` object, others only as a status and
+// code in `details`. Nothing else in `details` is read: it can hold URLs and response bodies.
+function describeDiagnostic(diagnostic: unknown): string | undefined {
+    const error = readField(diagnostic, 'error')
+    const hasError = typeof error === 'object' && error !== null
+    const details = readField(diagnostic, 'details')
+    const codes = [
+        httpStatus(readField(details, 'status')),
+        errorCode(readField(error, 'code')),
+        errorCode(readField(details, 'errorCode')),
+    ].filter((code) => code !== undefined)
+    if (!hasError && codes.length === 0) return undefined
+
+    const diagnosticName = readField(error, 'name')
+    const name =
+        typeof diagnosticName === 'string' && ERROR_NAME_PATTERN.test(diagnosticName) ? diagnosticName : 'Error'
+    return [name, ...new Set(codes)].join(' ')
+}
+
 /**
  * Describes a failed assistant message for `$ai_error` in privacy mode without its error
  * text, which can repeat prompts and tool output. Only the error name and code that the
@@ -91,17 +116,13 @@ export function summarizeErrorForPrivacy(message: unknown): string {
     try {
         if (readField(message, 'stopReason') === 'aborted') return 'Aborted'
         const diagnostics = readField(message, 'diagnostics')
-        const error = (Array.isArray(diagnostics) ? diagnostics : [])
+        const failure = (Array.isArray(diagnostics) ? diagnostics : [])
             // A transport failure that fell back to another transport did not end the request.
             .filter((diagnostic: unknown) => readField(readField(diagnostic, 'details'), 'fallbackTransport') == null)
-            .map((diagnostic: unknown) => readField(diagnostic, 'error'))
-            .filter((candidate) => typeof candidate === 'object' && candidate !== null)
+            .map(describeDiagnostic)
+            .filter((candidate) => candidate !== undefined)
             .pop()
-        const diagnosticName = readField(error, 'name')
-        const name =
-            typeof diagnosticName === 'string' && ERROR_NAME_PATTERN.test(diagnosticName) ? diagnosticName : 'Error'
-        const code = errorCode(readField(error, 'code'))
-        return code === undefined ? name : `${name} ${code}`
+        return failure ?? 'Error'
     } catch {
         return 'Error'
     }

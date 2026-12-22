@@ -275,6 +275,46 @@ describe('summarizeErrorForPrivacy', () => {
         expect(summarizeErrorForPrivacy(message)).toBe('Error')
     })
 
+    it('keeps the status and code of a failure reported only in the diagnostic details', () => {
+        const message = {
+            stopReason: 'error',
+            errorMessage: secret,
+            diagnostics: [
+                { type: 'input_transformations', timestamp: 1, details: { note: secret } },
+                {
+                    type: 'bedrock_response_failure',
+                    timestamp: 2,
+                    details: { status: 429, errorCode: 'ThrottlingException', requestId: secret },
+                },
+            ],
+        }
+
+        expect(summarizeErrorForPrivacy(message)).toBe('Error 429 ThrottlingException')
+    })
+
+    it('keeps the status next to the error name and code', () => {
+        const message = {
+            stopReason: 'error',
+            errorMessage: secret,
+            diagnostics: [
+                {
+                    type: 'pi_messages_response_failure',
+                    timestamp: 1,
+                    error: { name: 'PiMessagesResponseError', message: secret, code: 'rate_limit_exceeded' },
+                    details: { url: secret, status: 429, statusText: secret, error: { message: secret }, body: secret },
+                },
+            ],
+        }
+
+        expect(summarizeErrorForPrivacy(message)).toBe('PiMessagesResponseError 429 rate_limit_exceeded')
+    })
+
+    it('leaves out a status or code in the details that is not a plain token', () => {
+        const message = { diagnostics: [{ type: 'x', timestamp: 1, details: { status: secret, errorCode: secret } }] }
+
+        expect(summarizeErrorForPrivacy(message)).toBe('Error')
+    })
+
     it('labels an aborted message as aborted', () => {
         const message = {
             stopReason: 'aborted',
