@@ -34,6 +34,8 @@ export interface PostHogMcpConfig {
 export interface LastAssistantInfo {
     stopReason?: string
     errorMessage?: string
+    /** The error without its text, sent as `$ai_error` in privacy mode. */
+    errorSummary?: string
     model?: string
     provider?: string
     /** Text content from the assistant response */

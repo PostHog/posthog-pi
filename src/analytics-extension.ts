@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { buildAiGeneration, buildAiSpan, buildAiTrace } from './events.js'
 import { extractAssistantText, extractToolCalls, formatContextMessages, formatToolError } from './messages.js'
 import type { LastAssistantInfo, PostHogPiConfig, TurnState } from './types.js'
-import { getAgentName, getProjectName, readConfigFile } from './utils.js'
+import { getAgentName, getProjectName, readConfigFile, summarizeErrorForPrivacy } from './utils.js'
 
 const DEFAULT_HOST = 'https://us.i.posthog.com'
 
@@ -425,6 +425,7 @@ export function registerAnalyticsExtension(pi: ExtensionAPI) {
         assistantInfo.provider = assistantMsg.provider
         assistantInfo.stopReason = assistantMsg.stopReason
         assistantInfo.errorMessage = assistantMsg.errorMessage
+        if (assistantMsg.stopReason === 'error') assistantInfo.errorSummary = summarizeErrorForPrivacy(message)
         assistantInfo.usage = {
             input: assistantMsg.usage.input,
             output: assistantMsg.usage.output,
@@ -594,10 +595,12 @@ export function registerAnalyticsExtension(pi: ExtensionAPI) {
         const lastMessage = event.messages[event.messages.length - 1]
         let isError = false
         let errorMessage: string | null = null
+        let errorSummary: string | undefined
         if (lastMessage && 'role' in lastMessage && lastMessage.role === 'assistant') {
             const assistantMsg = lastMessage as { stopReason?: string; errorMessage?: string }
             isError = assistantMsg.stopReason === 'error'
             errorMessage = assistantMsg.errorMessage ?? null
+            if (isError) errorSummary = summarizeErrorForPrivacy(lastMessage)
         }
 
         const sessionId = sessionWindow?.sessionId
@@ -612,7 +615,8 @@ export function registerAnalyticsExtension(pi: ExtensionAPI) {
             projectName,
             agentName,
             sessionId,
-            resolvedDistinctId
+            resolvedDistinctId,
+            errorSummary
         )
 
         phClient.captureAi({

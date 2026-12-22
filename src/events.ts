@@ -89,7 +89,11 @@ export function buildAiGeneration(
             $ai_output_cost_usd: assistantInfo.cost?.output ?? null,
             $ai_stop_reason: mapStopReason(assistantInfo.stopReason),
             $ai_is_error: assistantInfo.stopReason === 'error',
-            $ai_error: redactErrorForPrivacy(assistantInfo.errorMessage, config.privacyMode),
+            $ai_error: redactErrorForPrivacy(
+                assistantInfo.errorMessage,
+                config.privacyMode,
+                assistantInfo.errorSummary
+            ),
             $ai_lib: '@posthog/pi',
             $ai_lib_version: VERSION,
             $ai_framework: 'pi',
@@ -160,7 +164,8 @@ export function buildAiTrace(
     projectName: string,
     agentName: string,
     sessionId?: string,
-    configuredDistinctId?: string
+    configuredDistinctId?: string,
+    errorSummary?: string
 ): AiTraceEvent {
     const distinctId = configuredDistinctId ?? sessionId ?? 'pi-agent'
     const latency = latencyMs !== null ? latencyMs / 1000 : null
@@ -175,7 +180,7 @@ export function buildAiTrace(
             $ai_total_input_tokens: tokenTotals?.input ?? null,
             $ai_total_output_tokens: tokenTotals?.output ?? null,
             $ai_is_error: isError,
-            $ai_error: redactErrorForPrivacy(errorMessage, config.privacyMode),
+            $ai_error: redactErrorForPrivacy(errorMessage, config.privacyMode, errorSummary),
             $ai_lib: '@posthog/pi',
             $ai_lib_version: VERSION,
             $ai_framework: 'pi',

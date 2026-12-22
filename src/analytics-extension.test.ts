@@ -358,4 +358,40 @@ describe('registerAnalyticsExtension', () => {
             expect(event.properties.$ai_output_choices ?? null).toBeNull()
         }
     })
+
+    it('sends $ai_error without the error text in privacy mode', async () => {
+        process.env.POSTHOG_PRIVACY_MODE = 'true'
+        const secret = 'cat .env: API_KEY=hunter2'
+        const { pi, emit } = fakePi()
+        registerAnalyticsExtension(pi)
+        await emit('session_start')
+        await emit('agent_start')
+        await emit('turn_start', { turnIndex: 0, timestamp: Date.now() })
+        await emit('context', { messages: [] })
+        const failed = {
+            role: 'assistant',
+            content: [],
+            model: 'test-model',
+            provider: 'test-provider',
+            usage,
+            stopReason: 'error',
+            errorMessage: secret,
+            diagnostics: [
+                {
+                    type: 'provider_transport_failure',
+                    timestamp: Date.now(),
+                    error: { name: 'APIConnectionError', message: secret, stack: secret, code: 'ECONNRESET' },
+                },
+            ],
+            timestamp: Date.now(),
+        }
+        await emit('message_end', { message: failed })
+        await emit('turn_end', { turnIndex: 0, message: failed, toolResults: [] })
+        await emit('agent_end', { messages: [failed] })
+
+        const errors = captured.filter((e) => e.properties.$ai_is_error === true)
+        expect(errors.map((e) => e.event)).toEqual(['$ai_generation', '$ai_trace'])
+        for (const event of errors) expect(event.properties.$ai_error).toBe('APIConnectionError ECONNRESET')
+        expect(JSON.stringify(captured)).not.toContain('hunter2')
+    })
 })

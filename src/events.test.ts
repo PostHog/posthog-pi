@@ -419,6 +419,44 @@ describe('$ai_error in privacy mode', () => {
         expect(JSON.stringify(result.properties)).not.toContain('hunter2')
     })
 
+    it('sends the summary for a failed generation and trace', () => {
+        const generation = buildAiGeneration(
+            turnState,
+            { stopReason: 'error', errorMessage: secret, errorSummary: 'APIConnectionError ECONNRESET' },
+            privacyConfig,
+            'proj',
+            'agent'
+        )
+        const trace = buildAiTrace(
+            'trace-123',
+            1000,
+            undefined,
+            true,
+            secret,
+            privacyConfig,
+            'proj',
+            'agent',
+            undefined,
+            undefined,
+            'APIConnectionError ECONNRESET'
+        )
+
+        expect(generation.properties.$ai_error).toBe('APIConnectionError ECONNRESET')
+        expect(trace.properties.$ai_error).toBe('APIConnectionError ECONNRESET')
+    })
+
+    it('sends the error text, not the summary, with privacy mode off', () => {
+        const generation = buildAiGeneration(
+            turnState,
+            { stopReason: 'error', errorMessage: secret, errorSummary: 'APIConnectionError' },
+            { ...privacyConfig, privacyMode: false },
+            'proj',
+            'agent'
+        )
+
+        expect(generation.properties.$ai_error).toBe(secret)
+    })
+
     it('sends a fixed label for a failed tool', () => {
         const result = buildAiSpan(
             'trace-123',
