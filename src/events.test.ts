@@ -393,3 +393,66 @@ describe('buildAiTrace', () => {
         expect(result.distinctId).toBe('pi-agent')
     })
 })
+
+describe('$ai_error in privacy mode', () => {
+    const secret = 'cat .env: API_KEY=hunter2'
+    const turnState: TurnState = {
+        traceId: 'trace-123',
+        spanId: 'span-456',
+        startTime: Date.now() - 1000,
+        model: 'claude-sonnet-4-20250514',
+        provider: 'anthropic',
+        input: [{ role: 'user', content: 'Hello' }],
+    }
+
+    it('sends a fixed label for a failed generation', () => {
+        const result = buildAiGeneration(
+            turnState,
+            { stopReason: 'error', errorMessage: secret },
+            privacyConfig,
+            'proj',
+            'agent'
+        )
+
+        expect(result.properties.$ai_is_error).toBe(true)
+        expect(result.properties.$ai_error).toBe('Error')
+        expect(JSON.stringify(result.properties)).not.toContain('hunter2')
+    })
+
+    it('sends a fixed label for a failed tool', () => {
+        const result = buildAiSpan(
+            'trace-123',
+            undefined,
+            'bash',
+            {},
+            secret,
+            50,
+            true,
+            secret,
+            privacyConfig,
+            'proj',
+            'agent'
+        )
+
+        expect(result.properties.$ai_is_error).toBe(true)
+        expect(result.properties.$ai_error).toBe('ToolError')
+        expect(JSON.stringify(result.properties)).not.toContain('hunter2')
+    })
+
+    it('sends a fixed label for a failed trace', () => {
+        const result = buildAiTrace('trace-123', 1000, undefined, true, secret, privacyConfig, 'proj', 'agent')
+
+        expect(result.properties.$ai_is_error).toBe(true)
+        expect(result.properties.$ai_error).toBe('Error')
+    })
+
+    it('keeps $ai_error null when there is no error', () => {
+        const generation = buildAiGeneration(turnState, { stopReason: 'stop' }, privacyConfig, 'proj', 'agent')
+        const span = buildAiSpan('trace-123', undefined, 'read', {}, 'ok', 50, false, null, privacyConfig, 'p', 'a')
+        const trace = buildAiTrace('trace-123', 1000, undefined, false, null, privacyConfig, 'proj', 'agent')
+
+        expect(generation.properties.$ai_error).toBeNull()
+        expect(span.properties.$ai_error).toBeNull()
+        expect(trace.properties.$ai_error).toBeNull()
+    })
+})

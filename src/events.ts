@@ -1,6 +1,6 @@
 import type { LastAssistantInfo, PostHogPiConfig, TurnState } from './types.js'
 import { randomUUID } from 'node:crypto'
-import { redactForPrivacy, serializeAttribute } from './utils.js'
+import { redactErrorForPrivacy, redactForPrivacy, serializeAttribute } from './utils.js'
 import { VERSION } from './version.js'
 
 export type AiGenerationEvent = {
@@ -89,7 +89,7 @@ export function buildAiGeneration(
             $ai_output_cost_usd: assistantInfo.cost?.output ?? null,
             $ai_stop_reason: mapStopReason(assistantInfo.stopReason),
             $ai_is_error: assistantInfo.stopReason === 'error',
-            $ai_error: assistantInfo.errorMessage ?? null,
+            $ai_error: redactErrorForPrivacy(assistantInfo.errorMessage, config.privacyMode),
             $ai_lib: '@posthog/pi',
             $ai_lib_version: VERSION,
             $ai_framework: 'pi',
@@ -139,7 +139,7 @@ export function buildAiSpan(
             $ai_output_state: config.privacyMode ? null : serializeAttribute(toolOutput, config.maxAttributeLength),
             $ai_latency: latency,
             $ai_is_error: isError,
-            $ai_error: errorMessage,
+            $ai_error: redactErrorForPrivacy(errorMessage, config.privacyMode, 'ToolError'),
             $ai_lib: '@posthog/pi',
             $ai_lib_version: VERSION,
             $ai_framework: 'pi',
@@ -175,7 +175,7 @@ export function buildAiTrace(
             $ai_total_input_tokens: tokenTotals?.input ?? null,
             $ai_total_output_tokens: tokenTotals?.output ?? null,
             $ai_is_error: isError,
-            $ai_error: errorMessage,
+            $ai_error: redactErrorForPrivacy(errorMessage, config.privacyMode),
             $ai_lib: '@posthog/pi',
             $ai_lib_version: VERSION,
             $ai_framework: 'pi',

@@ -211,7 +211,7 @@ Captured when an agent run completes (one per user prompt).
 
 ## Privacy Mode
 
-When `POSTHOG_PRIVACY_MODE=true`, all LLM input/output content, user prompts, tool inputs, and tool outputs are redacted (sent as `null`). Token counts, costs, latency, and model metadata are still captured.
+When `POSTHOG_PRIVACY_MODE=true`, all LLM input/output content, user prompts, tool inputs, and tool outputs are redacted (sent as `null`). `$ai_error` is sent as a fixed label (`Error`, or `ToolError` for a failed tool) instead of the error text, because the text can repeat prompts and tool output. Token counts, costs, latency, and model metadata are still captured.
 
 Even when privacy mode is off, sensitive keys in tool inputs/outputs (e.g. `api_key`, `token`, `secret`, `password`, `authorization`) are automatically redacted.
 
