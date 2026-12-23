@@ -10,6 +10,7 @@ import {
     safeStringify,
     serializeAttribute,
     stringifyMcpContent,
+    summarizeErrorForPrivacy,
 } from './utils.js'
 
 describe('redactForPrivacy', () => {
@@ -227,5 +228,112 @@ describe('formatMcpToolResult', () => {
         expect(result.details.filePath).toContain('/tmp/posthog-mcp-test/')
         expect(result.content[0].text).toContain('saved to:')
         expect(result.content[0].text).toContain('Use the read tool')
+    })
+})
+
+describe('summarizeErrorForPrivacy', () => {
+    const secret = 'cat .env: API_KEY=hunter2'
+
+    it('keeps the error name and code from the last diagnostic', () => {
+        const message = {
+            stopReason: 'error',
+            errorMessage: secret,
+            diagnostics: [
+                { type: 'input_transformations', timestamp: 1, details: { note: secret } },
+                {
+                    type: 'provider_transport_failure',
+                    timestamp: 2,
+                    error: { name: 'APIConnectionError', message: secret, stack: secret, code: 'ECONNRESET' },
+                    details: { note: secret },
+                },
+            ],
+        }
+
+        expect(summarizeErrorForPrivacy(message)).toBe('APIConnectionError ECONNRESET')
+    })
+
+    it('keeps a numeric code', () => {
+        const message = { diagnostics: [{ error: { message: secret, code: 429 } }] }
+
+        expect(summarizeErrorForPrivacy(message)).toBe('Error 429')
+    })
+
+    it('skips the diagnostic of a transport failure that fell back to another transport', () => {
+        const message = {
+            stopReason: 'error',
+            errorMessage: secret,
+            diagnostics: [
+                {
+                    type: 'provider_transport_failure',
+                    timestamp: 1,
+                    error: { name: 'WebSocketCloseError', message: secret, code: 1011 },
+                    details: { configuredTransport: 'auto', fallbackTransport: 'sse' },
+                },
+            ],
+        }
+
+        expect(summarizeErrorForPrivacy(message)).toBe('Error')
+    })
+
+    it('keeps the status and code of a failure reported only in the diagnostic details', () => {
+        const message = {
+            stopReason: 'error',
+            errorMessage: secret,
+            diagnostics: [
+                { type: 'input_transformations', timestamp: 1, details: { note: secret } },
+                {
+                    type: 'bedrock_response_failure',
+                    timestamp: 2,
+                    details: { status: 429, errorCode: 'ThrottlingException', requestId: secret },
+                },
+            ],
+        }
+
+        expect(summarizeErrorForPrivacy(message)).toBe('Error 429 ThrottlingException')
+    })
+
+    it('keeps the status next to the error name and code', () => {
+        const message = {
+            stopReason: 'error',
+            errorMessage: secret,
+            diagnostics: [
+                {
+                    type: 'pi_messages_response_failure',
+                    timestamp: 1,
+                    error: { name: 'PiMessagesResponseError', message: secret, code: 'rate_limit_exceeded' },
+                    details: { url: secret, status: 429, statusText: secret, error: { message: secret }, body: secret },
+                },
+            ],
+        }
+
+        expect(summarizeErrorForPrivacy(message)).toBe('PiMessagesResponseError 429 rate_limit_exceeded')
+    })
+
+    it('leaves out a status or code in the details that is not a plain token', () => {
+        const message = { diagnostics: [{ type: 'x', timestamp: 1, details: { status: secret, errorCode: secret } }] }
+
+        expect(summarizeErrorForPrivacy(message)).toBe('Error')
+    })
+
+    it('labels an aborted message as aborted', () => {
+        const message = {
+            stopReason: 'aborted',
+            errorMessage: secret,
+            diagnostics: [{ type: 'x', timestamp: 1, error: { name: 'APIConnectionError', message: secret } }],
+        }
+
+        expect(summarizeErrorForPrivacy(message)).toBe('Aborted')
+    })
+
+    it('leaves out a name or code that is not a plain token', () => {
+        const message = { diagnostics: [{ error: { name: secret, message: secret, code: secret } }] }
+
+        expect(summarizeErrorForPrivacy(message)).toBe('Error')
+    })
+
+    it('falls back to a fixed label without structured fields', () => {
+        expect(summarizeErrorForPrivacy({ stopReason: 'error', errorMessage: secret })).toBe('Error')
+        expect(summarizeErrorForPrivacy(secret)).toBe('Error')
+        expect(summarizeErrorForPrivacy(null)).toBe('Error')
     })
 })

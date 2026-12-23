@@ -69,6 +69,78 @@ export function redactForPrivacy<T>(value: T, privacyMode: boolean): T | null {
     return privacyMode ? null : value
 }
 
+const ERROR_NAME_PATTERN = /^[A-Za-z_$][A-Za-z0-9_$.]{0,127}$/
+const ERROR_CODE_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/
+
+function readField(value: unknown, key: string): unknown {
+    return typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined
+}
+
+function errorCode(value: unknown): string | undefined {
+    if (typeof value === 'number' && Number.isSafeInteger(value)) return String(value)
+    return typeof value === 'string' && ERROR_CODE_PATTERN.test(value) ? value : undefined
+}
+
+function httpStatus(value: unknown): string | undefined {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 100 && value <= 599
+        ? String(value)
+        : undefined
+}
+
+// Some providers report a failure as an `error` object, others only as a status and
+// code in `details`. Nothing else in `details` is read: it can hold URLs and response bodies.
+function describeDiagnostic(diagnostic: unknown): string | undefined {
+    const error = readField(diagnostic, 'error')
+    const hasError = typeof error === 'object' && error !== null
+    const details = readField(diagnostic, 'details')
+    const codes = [
+        httpStatus(readField(details, 'status')),
+        errorCode(readField(error, 'code')),
+        errorCode(readField(details, 'errorCode')),
+    ].filter((code) => code !== undefined)
+    if (!hasError && codes.length === 0) return undefined
+
+    const diagnosticName = readField(error, 'name')
+    const name =
+        typeof diagnosticName === 'string' && ERROR_NAME_PATTERN.test(diagnosticName) ? diagnosticName : 'Error'
+    return [name, ...new Set(codes)].join(' ')
+}
+
+/**
+ * Describes a failed assistant message for `$ai_error` in privacy mode without its error
+ * text, which can repeat prompts and tool output. Only the error name and code that the
+ * message carries as structured fields are kept, and only when they pass a strict pattern.
+ * The format follows `@posthog/ai` and `posthog.ai`.
+ */
+export function summarizeErrorForPrivacy(message: unknown): string {
+    try {
+        if (readField(message, 'stopReason') === 'aborted') return 'Aborted'
+        const diagnostics = readField(message, 'diagnostics')
+        const failure = (Array.isArray(diagnostics) ? diagnostics : [])
+            // A transport failure that fell back to another transport did not end the request.
+            .filter((diagnostic: unknown) => readField(readField(diagnostic, 'details'), 'fallbackTransport') == null)
+            .map(describeDiagnostic)
+            .filter((candidate) => candidate !== undefined)
+            .pop()
+        return failure ?? 'Error'
+    } catch {
+        return 'Error'
+    }
+}
+
+/**
+ * `$ai_error` in privacy mode: the summary instead of the error text, because the text
+ * can repeat prompts and tool output.
+ */
+export function redactErrorForPrivacy(
+    error: string | null | undefined,
+    privacyMode: boolean,
+    summary = 'Error'
+): string | null {
+    if (error === null || error === undefined) return null
+    return privacyMode ? summary : error
+}
+
 export function safeStringify(value: unknown): string | undefined {
     if (value === undefined || value === null) {
         return undefined

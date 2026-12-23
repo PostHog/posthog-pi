@@ -98,7 +98,7 @@ export POSTHOG_MCP_MAX_INLINE_CHARS="12000"
 | -------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `POSTHOG_API_KEY`                | _(required for tracing)_                                                      | Your PostHog project API key                                                                                                                           |
 | `POSTHOG_HOST`                   | `https://us.i.posthog.com`                                                    | PostHog instance URL                                                                                                                                   |
-| `POSTHOG_PRIVACY_MODE`           | `false`                                                                       | When `true`, LLM input/output content is not sent to PostHog                                                                                           |
+| `POSTHOG_PRIVACY_MODE`           | `false`                                                                       | When `true`, LLM input/output content and error text are not sent to PostHog                                                                           |
 | `POSTHOG_ENABLED`                | `true`                                                                        | Set to `false` to disable analytics capture                                                                                                            |
 | `POSTHOG_TRACE_GROUPING`         | `message`                                                                     | `message`: one trace per user prompt. `session`: group all generations in a session into one trace                                                     |
 | `POSTHOG_SESSION_WINDOW_MINUTES` | `60`                                                                          | Minutes of inactivity before starting a new session window                                                                                             |
@@ -156,7 +156,7 @@ Captured on every LLM call, as soon as the response ends and before its tool cal
 | `$ai_output_cost_usd`             | Output cost in USD                                                     |
 | `$ai_stop_reason`                 | Why generation stopped (`stop`, `length`, `tool_calls`, `error`)       |
 | `$ai_is_error`                    | Whether the generation errored                                         |
-| `$ai_error`                       | Error message (if any)                                                 |
+| `$ai_error`                       | Error message, if any (name and code only in privacy mode)             |
 | `$ai_input`                       | System prompt and messages, with tool calls (redacted in privacy mode) |
 | `$ai_output_choices`              | Response text and tool calls (redacted in privacy mode)                |
 | `$ai_user_prompt`                 | Raw user prompt text (redacted in privacy mode)                        |
@@ -179,7 +179,7 @@ Captured for each tool execution (read, write, edit, bash, etc.).
 | `$ai_span_type`    | Always `tool`                                                         |
 | `$ai_latency`      | Tool execution duration in seconds                                    |
 | `$ai_is_error`     | Whether the tool call errored                                         |
-| `$ai_error`        | Error message (if any)                                                |
+| `$ai_error`        | Error message, if any (`ToolError` in privacy mode)                   |
 | `$ai_input_state`  | Tool input parameters (sensitive keys redacted, privacy mode aware)   |
 | `$ai_output_state` | Tool output result (sensitive keys redacted, privacy mode aware)      |
 | `$ai_trace_id`     | Trace ID                                                              |
@@ -192,17 +192,17 @@ Captured for each tool execution (read, write, edit, bash, etc.).
 
 Captured when an agent run completes (one per user prompt).
 
-| Property                  | Description                                |
-| ------------------------- | ------------------------------------------ |
-| `$ai_trace_id`            | Trace ID                                   |
-| `$ai_session_id`          | Session identifier                         |
-| `$ai_latency`             | Total agent run duration in seconds        |
-| `$ai_total_input_tokens`  | Accumulated input tokens across all turns  |
-| `$ai_total_output_tokens` | Accumulated output tokens across all turns |
-| `$ai_is_error`            | Whether the agent run ended in error       |
-| `$ai_error`               | Error message (if any)                     |
-| `$ai_project_name`        | Project name                               |
-| `$ai_agent_name`          | Agent name                                 |
+| Property                  | Description                                                |
+| ------------------------- | ---------------------------------------------------------- |
+| `$ai_trace_id`            | Trace ID                                                   |
+| `$ai_session_id`          | Session identifier                                         |
+| `$ai_latency`             | Total agent run duration in seconds                        |
+| `$ai_total_input_tokens`  | Accumulated input tokens across all turns                  |
+| `$ai_total_output_tokens` | Accumulated output tokens across all turns                 |
+| `$ai_is_error`            | Whether the agent run ended in error                       |
+| `$ai_error`               | Error message, if any (name and code only in privacy mode) |
+| `$ai_project_name`        | Project name                                               |
+| `$ai_agent_name`          | Agent name                                                 |
 
 ## Trace Grouping
 
@@ -211,9 +211,9 @@ Captured when an agent run completes (one per user prompt).
 
 ## Privacy Mode
 
-When `POSTHOG_PRIVACY_MODE=true`, all LLM input/output content, user prompts, tool inputs, and tool outputs are redacted (sent as `null`). Token counts, costs, latency, and model metadata are still captured.
+When `POSTHOG_PRIVACY_MODE=true`, all LLM input/output content, user prompts, tool inputs, and tool outputs are redacted (sent as `null`). `$ai_error` is sent without the error text, because the text can repeat prompts and tool output. A failed generation or trace sends the error's name, HTTP status and code when Pi reports them (for example `WebSocketCloseError 1011` or `Error 429 ThrottlingException`), and `Error` otherwise. An aborted run sends `Aborted`. A failed tool sends `ToolError`. Token counts, costs, latency, and model metadata are still captured.
 
-Even when privacy mode is off, sensitive keys in tool inputs/outputs (e.g. `api_key`, `token`, `secret`, `password`, `authorization`) are automatically redacted.
+With privacy mode off, values in tool inputs/outputs are redacted on a best-effort basis, only when their object key looks sensitive (e.g. `api_key`, `token`, `secret`, `password`, `authorization`). Secrets inside text, such as a bash command or a tool's output, are sent as they are. Turn on privacy mode if tool inputs and outputs may hold secrets.
 
 ## Subagent Detection
 

@@ -1,6 +1,6 @@
 import type { LastAssistantInfo, PostHogPiConfig, TurnState } from './types.js'
 import { randomUUID } from 'node:crypto'
-import { redactForPrivacy, serializeAttribute } from './utils.js'
+import { redactErrorForPrivacy, redactForPrivacy, serializeAttribute } from './utils.js'
 import { VERSION } from './version.js'
 
 export type AiGenerationEvent = {
@@ -89,7 +89,11 @@ export function buildAiGeneration(
             $ai_output_cost_usd: assistantInfo.cost?.output ?? null,
             $ai_stop_reason: mapStopReason(assistantInfo.stopReason),
             $ai_is_error: assistantInfo.stopReason === 'error',
-            $ai_error: assistantInfo.errorMessage ?? null,
+            $ai_error: redactErrorForPrivacy(
+                assistantInfo.errorMessage,
+                config.privacyMode,
+                assistantInfo.errorSummary
+            ),
             $ai_lib: '@posthog/pi',
             $ai_lib_version: VERSION,
             $ai_framework: 'pi',
@@ -139,7 +143,7 @@ export function buildAiSpan(
             $ai_output_state: config.privacyMode ? null : serializeAttribute(toolOutput, config.maxAttributeLength),
             $ai_latency: latency,
             $ai_is_error: isError,
-            $ai_error: errorMessage,
+            $ai_error: isError && config.privacyMode ? 'ToolError' : errorMessage,
             $ai_lib: '@posthog/pi',
             $ai_lib_version: VERSION,
             $ai_framework: 'pi',
@@ -160,7 +164,8 @@ export function buildAiTrace(
     projectName: string,
     agentName: string,
     sessionId?: string,
-    configuredDistinctId?: string
+    configuredDistinctId?: string,
+    errorSummary?: string
 ): AiTraceEvent {
     const distinctId = configuredDistinctId ?? sessionId ?? 'pi-agent'
     const latency = latencyMs !== null ? latencyMs / 1000 : null
@@ -175,7 +180,7 @@ export function buildAiTrace(
             $ai_total_input_tokens: tokenTotals?.input ?? null,
             $ai_total_output_tokens: tokenTotals?.output ?? null,
             $ai_is_error: isError,
-            $ai_error: errorMessage,
+            $ai_error: redactErrorForPrivacy(errorMessage, config.privacyMode, errorSummary),
             $ai_lib: '@posthog/pi',
             $ai_lib_version: VERSION,
             $ai_framework: 'pi',
