@@ -1,5 +1,11 @@
 # @posthog/pi
 
+## 0.7.2
+
+### Patch Changes
+
+- 4788b11: Privacy mode now covers `$ai_error`. With `POSTHOG_PRIVACY_MODE=true`, `$ai_error` no longer holds the error text, which could repeat prompts and tool output. A failed generation or trace sends the error's name, HTTP status and code when Pi reports them, and `Error` otherwise. An aborted run sends `Aborted`. A failed tool sends `ToolError`.
+
 ## 0.7.1
 
 ### Patch Changes

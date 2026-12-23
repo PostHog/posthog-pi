@@ -1,6 +1,6 @@
 {
     "name": "@posthog/pi",
-    "version": "0.7.1",
+    "version": "0.7.2",
     "description": "PostHog MCP + LLM analytics extension package for pi coding agent",
     "type": "module",
     "license": "MIT",
